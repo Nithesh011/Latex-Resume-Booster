@@ -1,0 +1,1144 @@
+{% extends "base.html" %}
+
+{% block content %}
+<!-- Progress Indicators -->
+<div id="progressContainer" class="progress-container">
+    <div id="progressBar" class="progress-bar"></div>
+</div>
+
+<div id="processingOverlay" class="processing-overlay">
+    <div class="processing-card">
+        <div class="processing-spinner"></div>
+        <div id="processingText" class="processing-text">Processing...</div>
+        <div id="processingStep" class="processing-step">Initializing analysis...</div>
+        <div id="processingTime" class="processing-time">This may take a few moments</div>
+    </div>
+</div>
+
+<h1>ATS Resume Optimizer</h1>
+<p class="subtitle">Transform your resume with AI-powered analysis and actionable insights</p>
+
+<div class="help-section">
+    <h3>How This Tool Works</h3>
+    <div class="help-grid">
+        <div class="help-item">
+            <h4>📄 What You Need</h4>
+            <ul>
+                <li>Your resume in LaTeX format (complete source code)</li>
+                <li>The full job description you're targeting</li>
+                <li>5-10 minutes for analysis and review</li>
+            </ul>
+        </div>
+        <div class="help-item">
+            <h4>🎯 What You Get</h4>
+            <ul>
+                <li>Specific, actionable improvement suggestions</li>
+                <li>Keyword gap analysis with integration tips</li>
+                <li>Bullet point enhancement recommendations</li>
+                <li>Before/after examples where helpful</li>
+            </ul>
+        </div>
+        <div class="help-item">
+            <h4>✅ What This Tool Does</h4>
+            <ul>
+                <li>Analyzes keyword alignment between resume and job</li>
+                <li>Identifies missing technical and soft skills</li>
+                <li>Suggests natural ways to integrate keywords</li>
+                <li>Provides heuristic alignment scoring</li>
+                <li>Protects your personal information (dates, employers, etc.)</li>
+            </ul>
+        </div>
+        <div class="help-item">
+            <h4>❌ What This Tool Doesn't Do</h4>
+            <ul>
+                <li>Guarantee interview callbacks or job offers</li>
+                <li>Replicate actual ATS scoring algorithms</li>
+                <li>Automatically rewrite your resume</li>
+                <li>Modify protected information (employers, dates, degrees)</li>
+                <li>Provide company-specific ATS optimization</li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<div class="disclaimer">
+    <div class="disclaimer-icon">⚠️</div>
+    <div class="disclaimer-content">
+        <strong>IMPORTANT SAFETY NOTICE:</strong> This tool provides heuristic analysis and suggestions, not actual ATS scores. 
+        It analyzes keyword matching and content quality to give you actionable feedback. 
+        <strong>Actual ATS systems use proprietary algorithms that cannot be replicated.</strong>
+        <br><br>
+        <strong>Before using any suggestions:</strong> Always backup your original LaTeX file, review all changes carefully, 
+        and verify that personal information remains accurate. <strong>Use at your own risk.</strong>
+        This tool modifies your resume content - you are responsible for the final result.
+    </div>
+</div>
+
+<div id="analyzeForm">
+    <div class="form-group">
+        <label for="latex_resume">LaTeX Resume Code:</label>
+        <textarea 
+            id="latex_resume" 
+            name="latex_resume" 
+            placeholder="Paste your complete LaTeX resume source code here...&#10;&#10;Example:&#10;\documentclass{article}&#10;\usepackage[margin=1in]{geometry}&#10;\begin{document}&#10;&#10;\section{Experience}&#10;Software Engineer at Tech Corp (2020-2023)&#10;\begin{itemize}&#10;\item Developed web applications using Python and React&#10;\item Led team of 5 developers on critical projects&#10;\end{itemize}&#10;&#10;\section{Skills}&#10;Python, JavaScript, React, SQL, AWS&#10;&#10;\end{document}"
+            required></textarea>
+        <div class="help-text">
+            <strong>LaTeX Resume Requirements:</strong>
+            <ul class="help-list">
+                <li>Must include complete LaTeX document structure (\documentclass, \begin{document}, \end{document})</li>
+                <li>Currently supports article and moderncv template classes</li>
+                <li>Should contain sections like Experience, Skills, Education</li>
+                <li>Maximum 100,000 characters</li>
+                <li>If you don't have LaTeX format, consider converting from Word/PDF using online tools</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="form-group">
+        <label for="job_description">Job Description:</label>
+        <textarea 
+            id="job_description" 
+            name="job_description" 
+            placeholder="Paste the complete job description here...&#10;&#10;Include:&#10;• Job title and company&#10;• Required qualifications and skills&#10;• Responsibilities and duties&#10;• Preferred experience level&#10;• Any specific technologies or tools mentioned&#10;&#10;The more complete the job description, the better the analysis."
+            required></textarea>
+        <div class="help-text">
+            <strong>Job Description Tips:</strong>
+            <ul class="help-list">
+                <li>Include the complete job posting, not just a summary</li>
+                <li>Copy all sections: requirements, responsibilities, qualifications</li>
+                <li>Include preferred skills and nice-to-have qualifications</li>
+                <li>Maximum 50,000 characters</li>
+                <li>The more detailed the posting, the more accurate the analysis</li>
+            </ul>
+        </div>
+    </div>
+
+    <button type="button" id="analyzeBtn">Analyze Resume</button>
+</div>
+
+<div id="results" style="display: none;">
+    <h2 style="color: #fff; text-align: center; margin: 40px 0 30px;">Analysis Results</h2>
+    <div id="resultsContent"></div>
+</div>
+
+<div id="error" class="error" style="display: none;"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+console.log('Script loaded at:', new Date().toISOString());
+
+document.addEventListener('DOMContentLoaded', function() {
+    console.log("DOM loaded, attaching form handler");
+    
+    var analyzeBtn = document.getElementById('analyzeBtn');
+    
+    if (!analyzeBtn) {
+        console.error('Analyze button not found!');
+        return;
+    }
+    
+    analyzeBtn.addEventListener('click', function(e) {
+        console.log('Analyze button clicked');
+        
+        var progressInterval;
+        var progressBarInterval;
+        var startTime = Date.now();
+        
+        var analyzeBtn = document.getElementById('analyzeBtn');
+        var errorDiv = document.getElementById('error');
+        var resultsDiv = document.getElementById('results');
+        var latexEl = document.getElementById('latex_resume');
+        var jobEl = document.getElementById('job_description');
+        
+        // Progress elements
+        var progressContainer = document.getElementById('progressContainer');
+        var progressBar = document.getElementById('progressBar');
+        var processingOverlay = document.getElementById('processingOverlay');
+        var processingText = document.getElementById('processingText');
+        var processingStep = document.getElementById('processingStep');
+        var processingTime = document.getElementById('processingTime');
+        
+        if (!analyzeBtn || !errorDiv || !resultsDiv || !latexEl || !jobEl) {
+            console.error("Critical DOM elements missing");
+            return;
+        }
+        
+        var latexResume = latexEl.value.trim();
+        var jobDescription = jobEl.value.trim();
+        
+        errorDiv.style.display = 'none';
+        resultsDiv.style.display = 'none';
+        
+        var validationError = validateInputs(latexResume, jobDescription);
+        if (validationError) {
+            errorDiv.innerHTML = validationError;
+            errorDiv.style.display = 'block';
+            return;
+        }
+        
+        // Show progress indicators
+        if (progressContainer) {
+            progressContainer.style.display = 'block';
+            progressBar.style.width = '0%';
+        }
+        
+        if (processingOverlay) {
+            processingOverlay.style.display = 'flex';
+            processingText.textContent = 'Analyzing Resume';
+            processingStep.textContent = 'Preparing analysis...';
+            processingTime.textContent = 'This may take 10-30 seconds';
+        }
+        
+        analyzeBtn.disabled = true;
+        
+        // Enhanced progress feedback with detailed steps
+        var progressSteps = [
+            { text: 'Analyzing job description...', progress: 20 },
+            { text: 'Parsing LaTeX resume...', progress: 40 },
+            { text: 'Comparing alignment...', progress: 60 },
+            { text: 'Generating suggestions...', progress: 80 },
+            { text: 'Formatting results...', progress: 95 }
+        ];
+        var currentStep = 0;
+        
+        analyzeBtn.textContent = progressSteps[0].text;
+        
+        // Progress indicator with steps and progress bar
+        progressInterval = setInterval(function() {
+            var elapsed = Date.now() - startTime;
+            
+            // Update time display
+            if (processingTime) {
+                var seconds = Math.floor(elapsed / 1000);
+                processingTime.textContent = `Processing for ${seconds} seconds...`;
+            }
+            
+            // Update step every 2-3 seconds
+            if (elapsed > (currentStep + 1) * 2500 && currentStep < progressSteps.length - 1) {
+                currentStep++;
+                var step = progressSteps[currentStep];
+                analyzeBtn.textContent = step.text;
+                
+                if (processingStep) {
+                    processingStep.textContent = step.text;
+                }
+                
+                if (progressBar) {
+                    progressBar.style.width = step.progress + '%';
+                }
+            }
+        }, 500);
+        
+        // Simulate gradual progress bar movement
+        if (progressBar) {
+            progressBarInterval = setInterval(function() {
+                var currentWidth = parseFloat(progressBar.style.width) || 0;
+                if (currentWidth < 90) {
+                    progressBar.style.width = (currentWidth + 1) + '%';
+                }
+            }, 200);
+        }
+        
+        fetch('/analyze', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                latex_resume: latexResume,
+                job_description: jobDescription
+            })
+        })
+        .then(function(response) {
+            return response.json().then(function(data) {
+                return { response: response, data: data };
+            });
+        })
+        .then(function(result) {
+            console.log('API response received:', result.data);
+            
+            if (!result.response.ok) {
+                throw new Error(result.data.error || 'Analysis failed');
+            }
+            
+            // Complete progress bar
+            if (progressBar) {
+                progressBar.style.width = '100%';
+            }
+            
+            if (processingStep) {
+                processingStep.textContent = 'Analysis complete!';
+            }
+            
+            // Hide progress indicators after a brief delay
+            setTimeout(function() {
+                if (progressContainer) progressContainer.style.display = 'none';
+                if (processingOverlay) processingOverlay.style.display = 'none';
+            }, 500);
+            
+            // Store original LaTeX for later use in apply suggestions
+            window.originalLatex = latexResume;
+            console.log('DEBUG: Stored original LaTeX, length:', latexResume.length);
+            
+            displayCompleteResults(result.data);
+            resultsDiv.style.display = 'block';
+        })
+        .catch(function(err) {
+            console.error('Analysis error:', err);
+            var errorDiv = document.getElementById('error');
+            if (errorDiv) {
+                errorDiv.innerHTML = 
+                    '<div class="error-message">' +
+                        '<h4>❌ Analysis Failed</h4>' +
+                        '<p><strong>Error:</strong> ' + (err.message || 'Unexpected error occurred') + '</p>' +
+                    '</div>';
+                errorDiv.style.display = 'block';
+            }
+            
+            // Hide progress indicators
+            if (progressContainer) progressContainer.style.display = 'none';
+            if (processingOverlay) processingOverlay.style.display = 'none';
+            
+            // Cleanup intervals
+            if (progressInterval) clearInterval(progressInterval);
+            if (progressBarInterval) clearInterval(progressBarInterval);
+            var btn = document.getElementById('analyzeBtn');
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = 'Analyze Resume';
+            }
+        })
+        .then(function() {
+            // Cleanup in success case
+            if (progressInterval) clearInterval(progressInterval);
+            if (progressBarInterval) clearInterval(progressBarInterval);
+            var btn = document.getElementById('analyzeBtn');
+            if (btn) {
+                btn.disabled = false;
+                btn.textContent = 'Analyze Resume';
+            }
+        });
+    });
+});
+
+function validateInputs(latexResume, jobDescription) {
+    if (!latexResume) {
+        return '<div class="error-message">' +
+                '<h4>❌ LaTeX Resume Required</h4>' +
+                '<p>Please paste your LaTeX resume code in the first text area.</p>' +
+            '</div>';
+    }
+    
+    if (!jobDescription) {
+        return '<div class="error-message">' +
+                '<h4>❌ Job Description Required</h4>' +
+                '<p>Please paste the complete job description in the second text area.</p>' +
+            '</div>';
+    }
+    
+    if (!latexResume.includes('\\documentclass') || !latexResume.includes('\\begin{document}') || !latexResume.includes('\\end{document}')) {
+        return '<div class="error-message">' +
+                '<h4>❌ Invalid LaTeX Format</h4>' +
+                '<p>Your LaTeX code appears to be missing required document structure.</p>' +
+            '</div>';
+    }
+    
+    return null;
+}
+
+function showDisclaimerModal(selectedSuggestions) {
+    return new Promise(function(resolve) {
+        var modal = document.createElement('div');
+        modal.className = 'disclaimer-modal';
+        
+        modal.innerHTML = 
+            '<div class="disclaimer-modal-content">' +
+                '<div class="disclaimer-header">' +
+                    '<h3>⚠️ IMPORTANT SAFETY DISCLAIMER</h3>' +
+                    '<p class="disclaimer-subtitle">Please read carefully before proceeding</p>' +
+                '</div>' +
+                '<div class="disclaimer-body">' +
+                    '<div class="disclaimer-section critical-warning">' +
+                        '<h4>🚨 CRITICAL WARNINGS</h4>' +
+                        '<ul>' +
+                            '<li><strong>BACKUP REQUIRED:</strong> You MUST backup your original LaTeX file before applying any changes</li>' +
+                            '<li><strong>REVIEW MANDATORY:</strong> You MUST review all changes before using the modified resume</li>' +
+                            '<li><strong>NO GUARANTEES:</strong> This tool provides suggestions only - accuracy is not guaranteed</li>' +
+                            '<li><strong>USE AT YOUR OWN RISK:</strong> You are solely responsible for the final content</li>' +
+                        '</ul>' +
+                    '</div>' +
+                    '<div class="disclaimer-section modification-details">' +
+                        '<h4>📝 MODIFICATIONS TO BE APPLIED (' + selectedSuggestions.length + ')</h4>' +
+                        '<div class="selected-suggestions-list">' +
+                            selectedSuggestions.map(function(s) { 
+                                return '<div class="suggestion-item">' +
+                                    '<span class="suggestion-title">• ' + escapeHtml(s.title) + '</span>' +
+                                    '<span class="suggestion-section">(' + escapeHtml(s.section_affected) + ')</span>' +
+                                '</div>';
+                            }).join('') +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="disclaimer-section protected-content">' +
+                        '<h4>🛡️ PROTECTED CONTENT (WILL NOT BE MODIFIED)</h4>' +
+                        '<div class="protection-grid">' +
+                            '<div class="protection-item">' +
+                                '<strong>Personal Information:</strong>' +
+                                '<ul><li>Names and contact details</li><li>Email addresses and phone numbers</li><li>Physical addresses</li></ul>' +
+                            '</div>' +
+                            '<div class="protection-item">' +
+                                '<strong>Employment History:</strong>' +
+                                '<ul><li>Company and employer names</li><li>Employment dates and durations</li><li>Job titles and positions</li></ul>' +
+                            '</div>' +
+                            '<div class="protection-item">' +
+                                '<strong>Education:</strong>' +
+                                '<ul><li>Institution names</li><li>Degree types and fields</li><li>Graduation dates</li></ul>' +
+                            '</div>' +
+                            '<div class="protection-item">' +
+                                '<strong>Document Structure:</strong>' +
+                                '<ul><li>Section headers</li><li>LaTeX formatting commands</li><li>Document class and packages</li></ul>' +
+                            '</div>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="disclaimer-section safety-checklist">' +
+                        '<h4>✅ SAFETY CHECKLIST - YOU MUST:</h4>' +
+                        '<div class="checklist-items">' +
+                            '<label class="checklist-item">' +
+                                '<input type="checkbox" id="backup-check" required>' +
+                                '<span>I have backed up my original LaTeX file</span>' +
+                            '</label>' +
+                            '<label class="checklist-item">' +
+                                '<input type="checkbox" id="review-check" required>' +
+                                '<span>I will review all changes before using the modified resume</span>' +
+                            '</label>' +
+                            '<label class="checklist-item">' +
+                                '<input type="checkbox" id="compile-check" required>' +
+                                '<span>I will compile the LaTeX to check for syntax errors</span>' +
+                            '</label>' +
+                            '<label class="checklist-item">' +
+                                '<input type="checkbox" id="accuracy-check" required>' +
+                                '<span>I will verify all personal information remains accurate</span>' +
+                            '</label>' +
+                            '<label class="checklist-item">' +
+                                '<input type="checkbox" id="risk-check" required>' +
+                                '<span>I understand I use this tool at my own risk</span>' +
+                            '</label>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="disclaimer-section final-warning">' +
+                        '<div class="final-warning-box">' +
+                            '<h4>⚠️ FINAL WARNING</h4>' +
+                            '<p><strong>This tool modifies your resume content.</strong> While we take precautions to protect important information, ' +
+                            'you are ultimately responsible for reviewing and validating all changes. ' +
+                            '<strong>Use at your own risk.</strong></p>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="disclaimer-footer">' +
+                    '<button id="cancelModification" class="disclaimer-btn cancel-btn">Cancel - Keep Original</button>' +
+                    '<button id="proceedModification" class="disclaimer-btn proceed-btn" disabled>I Accept - Apply Changes</button>' +
+                '</div>' +
+            '</div>';
+        
+        document.body.appendChild(modal);
+        
+        // Set up event listeners
+        var checkboxes = modal.querySelectorAll('input[type="checkbox"]');
+        var proceedBtn = modal.querySelector('#proceedModification');
+        var cancelBtn = modal.querySelector('#cancelModification');
+        
+        function updateProceedButton() {
+            var allChecked = Array.from(checkboxes).every(function(cb) { return cb.checked; });
+            proceedBtn.disabled = !allChecked;
+            proceedBtn.textContent = allChecked ? 
+                'I Accept All Risks - Apply ' + selectedSuggestions.length + ' Changes' : 
+                'Complete Safety Checklist First';
+        }
+        
+        checkboxes.forEach(function(checkbox) {
+            checkbox.addEventListener('change', updateProceedButton);
+        });
+        
+        cancelBtn.addEventListener('click', function() {
+            document.body.removeChild(modal);
+            resolve(false);
+        });
+        
+        proceedBtn.addEventListener('click', function() {
+            document.body.removeChild(modal);
+            resolve(true);
+        });
+        
+        // Close on background click
+        modal.addEventListener('click', function(e) {
+            if (e.target === modal) {
+                document.body.removeChild(modal);
+                resolve(false);
+            }
+        });
+    });
+}
+
+function escapeHtml(text) {
+    if (!text) return '';
+    return String(text)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
+
+function displayCompleteResults(data) {
+    var summary = data.analysis_summary;
+    var suggestions = data.suggestions || [];
+    
+    var suggestionCards = suggestions.map(function(suggestion) {
+        var examplesHtml = '';
+        if (suggestion.has_examples && suggestion.examples) {
+            examplesHtml = '<div class="example-section">' +
+                '<h5>LaTeX Changes Preview:</h5>' +
+                '<div class="before-after">';
+            
+            if (suggestion.examples.before && suggestion.examples.before.display_text) {
+                examplesHtml += '<div class="before">' +
+                    '<strong>Before:</strong>' +
+                    '<code class="latex-code">' + escapeHtml(suggestion.examples.before.display_text) + '</code>' +
+                '</div>';
+            }
+            
+            if (suggestion.examples.after && suggestion.examples.after.display_text) {
+                examplesHtml += '<div class="after">' +
+                    '<strong>After:</strong>' +
+                    '<code class="latex-code">' + escapeHtml(suggestion.examples.after.display_text) + '</code>' +
+                '</div>';
+            }
+            
+            examplesHtml += '</div></div>';
+        }
+        
+        return '<div class="suggestion-card priority-' + suggestion.priority + '" data-suggestion-id="' + suggestion.id + '">' +
+            '<div class="suggestion-header">' +
+                '<div class="suggestion-title-section">' +
+                    '<input type="checkbox" ' +
+                           'id="suggestion_' + suggestion.id + '" ' +
+                           'class="suggestion-checkbox" ' +
+                           'data-suggestion-id="' + suggestion.id + '"' +
+                           'data-priority="' + suggestion.priority + '">' +
+                    '<label for="suggestion_' + suggestion.id + '" class="suggestion-title">' +
+                        '<h4>' + escapeHtml(suggestion.title) + '</h4>' +
+                    '</label>' +
+                '</div>' +
+                '<span class="priority-badge priority-' + suggestion.priority + '">' +
+                    escapeHtml(suggestion.priority_label) +
+                '</span>' +
+            '</div>' +
+            '<p class="suggestion-description">' + escapeHtml(suggestion.description) + '</p>' +
+            '<p class="suggestion-reasoning"><strong>Why:</strong> ' + escapeHtml(suggestion.reasoning) + '</p>' +
+            examplesHtml +
+            '<div class="suggestion-meta">' +
+                '<span class="section-tag">' + escapeHtml(suggestion.section_affected) + '</span>' +
+                '<span class="impact-score">Impact: ' + suggestion.impact_percentage + '%</span>' +
+            '</div>' +
+        '</div>';
+    }).join('');
+    
+    var suggestionsHtml = suggestions.length > 0 ? 
+        '<div class="suggestion-controls">' +
+            '<div class="control-buttons">' +
+                '<button type="button" id="selectAllBtn" class="control-btn">Select All</button>' +
+                '<button type="button" id="selectNoneBtn" class="control-btn">Select None</button>' +
+                '<button type="button" id="selectHighPriorityBtn" class="control-btn">High Priority Only</button>' +
+            '</div>' +
+            '<div class="apply-section">' +
+                '<button type="button" id="applySelectedBtn" class="apply-btn" disabled>' +
+                    'Apply Selected Suggestions to LaTeX' +
+                '</button>' +
+                '<p class="apply-disclaimer">' +
+                    '⚠️ This will modify your LaTeX code. Always backup your original file first.' +
+                '</p>' +
+            '</div>' +
+        '</div>' +
+        '<div class="suggestions-list">' + suggestionCards + '</div>' :
+        '<p class="no-suggestions">Great! No major issues found with your resume.</p>';
+    
+    document.getElementById('resultsContent').innerHTML = 
+        '<div class="results-header">' +
+            '<h3>Resume Analysis Complete</h3>' +
+            '<div class="score-section">' +
+                '<div class="heuristic-score">' +
+                    '<span class="score-value">' + summary.score_percentage + '%</span>' +
+                    '<span class="score-label">Alignment Score</span>' +
+                '</div>' +
+                '<div class="score-disclaimer">' +
+                    escapeHtml(summary.score_disclaimer) +
+                '</div>' +
+                '<div class="overall-assessment">' +
+                    '<strong>Assessment:</strong> ' + escapeHtml(summary.overall_assessment) +
+                '</div>' +
+            '</div>' +
+        '</div>' +
+        '<div class="suggestions-section">' +
+            '<h3>🎯 Prioritized Suggestions (' + suggestions.length + ')</h3>' +
+            suggestionsHtml +
+        '</div>';
+    
+    setupSuggestionInteractivity(suggestions);
+}
+
+function setupSuggestionInteractivity(suggestions) {
+    var checkboxes = document.querySelectorAll('.suggestion-checkbox');
+    var selectAllBtn = document.getElementById('selectAllBtn');
+    var selectNoneBtn = document.getElementById('selectNoneBtn');
+    var selectHighPriorityBtn = document.getElementById('selectHighPriorityBtn');
+    var applySelectedBtn = document.getElementById('applySelectedBtn');
+    
+    checkboxes.forEach(function(checkbox) {
+        checkbox.addEventListener('change', function() {
+            var suggestionCard = this.closest('.suggestion-card');
+            if (this.checked) {
+                suggestionCard.classList.add('selected');
+            } else {
+                suggestionCard.classList.remove('selected');
+            }
+            updateApplyButtonState();
+        });
+    });
+    
+    if (selectAllBtn) {
+        selectAllBtn.addEventListener('click', function() {
+            checkboxes.forEach(function(checkbox) {
+                checkbox.checked = true;
+                checkbox.closest('.suggestion-card').classList.add('selected');
+            });
+            updateApplyButtonState();
+        });
+    }
+    
+    if (selectNoneBtn) {
+        selectNoneBtn.addEventListener('click', function() {
+            checkboxes.forEach(function(checkbox) {
+                checkbox.checked = false;
+                checkbox.closest('.suggestion-card').classList.remove('selected');
+            });
+            updateApplyButtonState();
+        });
+    }
+    
+    if (selectHighPriorityBtn) {
+        selectHighPriorityBtn.addEventListener('click', function() {
+            checkboxes.forEach(function(checkbox) {
+                var priority = parseInt(checkbox.dataset.priority);
+                if (priority === 1) {
+                    checkbox.checked = true;
+                    checkbox.closest('.suggestion-card').classList.add('selected');
+                } else {
+                    checkbox.checked = false;
+                    checkbox.closest('.suggestion-card').classList.remove('selected');
+                }
+            });
+            updateApplyButtonState();
+        });
+    }
+    
+    if (applySelectedBtn) {
+        applySelectedBtn.addEventListener('click', function() {
+            applySelectedSuggestions(suggestions);
+        });
+    }
+}
+
+function updateApplyButtonState() {
+    var applyBtn = document.getElementById('applySelectedBtn');
+    var selectedCheckboxes = document.querySelectorAll('.suggestion-checkbox:checked');
+    
+    if (applyBtn) {
+        applyBtn.disabled = selectedCheckboxes.length === 0;
+        applyBtn.textContent = selectedCheckboxes.length > 0 
+            ? 'Apply ' + selectedCheckboxes.length + ' Selected Suggestions to LaTeX'
+            : 'Apply Selected Suggestions to LaTeX';
+    }
+}
+
+async function applySelectedSuggestions(allSuggestions) {
+    var selectedCheckboxes = document.querySelectorAll('.suggestion-checkbox:checked');
+    var selectedSuggestionIds = Array.from(selectedCheckboxes).map(function(cb) {
+        return cb.dataset.suggestionId;
+    });
+    
+    if (selectedSuggestionIds.length === 0) {
+        alert('Please select at least one suggestion to apply.');
+        return;
+    }
+    
+    var selectedSuggestions = allSuggestions.filter(function(s) {
+        return selectedSuggestionIds.indexOf(s.id) !== -1;
+    });
+    
+    var applyBtn = document.getElementById('applySelectedBtn');
+    var originalText = applyBtn.textContent;
+    
+    applyBtn.disabled = true;
+    
+    // Show progress indicators for applying suggestions
+    var progressContainer = document.getElementById('progressContainer');
+    var progressBar = document.getElementById('progressBar');
+    var processingOverlay = document.getElementById('processingOverlay');
+    var processingText = document.getElementById('processingText');
+    var processingStep = document.getElementById('processingStep');
+    var processingTime = document.getElementById('processingTime');
+    
+    if (progressContainer) {
+        progressContainer.style.display = 'block';
+        progressBar.style.width = '0%';
+    }
+    
+    if (processingOverlay) {
+        processingOverlay.style.display = 'flex';
+        processingText.textContent = 'Applying Suggestions';
+        processingStep.textContent = 'Preparing modifications...';
+        processingTime.textContent = 'This may take 5-15 seconds';
+    }
+    
+    var startTime = Date.now();
+    var progressInterval = setInterval(function() {
+        var elapsed = Date.now() - startTime;
+        var seconds = Math.floor(elapsed / 1000);
+        
+        if (processingTime) {
+            processingTime.textContent = `Applying changes for ${seconds} seconds...`;
+        }
+        
+        // Update progress bar gradually
+        if (progressBar) {
+            var currentWidth = parseFloat(progressBar.style.width) || 0;
+            if (currentWidth < 80) {
+                progressBar.style.width = (currentWidth + 2) + '%';
+            }
+        }
+        
+        // Update step text based on elapsed time
+        if (processingStep) {
+            if (elapsed < 3000) {
+                processingStep.textContent = 'Validating selected suggestions...';
+            } else if (elapsed < 6000) {
+                processingStep.textContent = 'Modifying LaTeX structure...';
+            } else if (elapsed < 9000) {
+                processingStep.textContent = 'Applying content changes...';
+            } else {
+                processingStep.textContent = 'Finalizing modifications...';
+            }
+        }
+    }, 500);
+    
+    applyBtn.textContent = 'Applying ' + selectedSuggestions.length + ' Suggestions...';
+    
+    // Show comprehensive disclaimer modal before applying changes
+    showDisclaimerModal(selectedSuggestions)
+        .then(function(userAccepted) {
+            if (!userAccepted) {
+                applyBtn.disabled = false;
+                applyBtn.textContent = originalText;
+                return Promise.reject('User cancelled');
+            }
+            
+            // Validate required data before making request
+            if (!window.originalLatex) {
+                throw new Error('Original LaTeX code is missing. Please run analysis first.');
+            }
+            
+            var jobDescriptionEl = document.getElementById('job_description');
+            if (!jobDescriptionEl || !jobDescriptionEl.value.trim()) {
+                throw new Error('Job description is missing. Please ensure the job description field is filled.');
+            }
+            
+            if (!selectedSuggestions || selectedSuggestions.length === 0) {
+                throw new Error('No suggestions selected. Please select at least one suggestion to apply.');
+            }
+            
+            console.log('DEBUG: Applying suggestions with data:', {
+                originalLatexLength: window.originalLatex ? window.originalLatex.length : 0,
+                selectedSuggestionsCount: selectedSuggestions.length,
+                jobDescriptionLength: jobDescriptionEl.value.trim().length
+            });
+            
+            return fetch('/apply-suggestions', {
+                method: 'POST',
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify({
+                    original_latex: window.originalLatex,
+                    selected_suggestions: selectedSuggestions,
+                    job_description: jobDescriptionEl.value.trim()
+                }),
+                // Add timeout and other options for better reliability
+                signal: AbortSignal.timeout ? AbortSignal.timeout(60000) : undefined // 60 second timeout
+            });
+        })
+        .then(function(response) {
+            return response.json().then(function(result) {
+                return { response: response, result: result };
+            });
+        })
+        .then(function(data) {
+            // Complete progress bar
+            if (progressBar) {
+                progressBar.style.width = '100%';
+            }
+            
+            if (processingStep) {
+                processingStep.textContent = 'Modifications complete!';
+            }
+            
+            // Clear progress interval
+            if (progressInterval) {
+                clearInterval(progressInterval);
+            }
+            
+            // Hide progress indicators after a brief delay
+            setTimeout(function() {
+                if (progressContainer) progressContainer.style.display = 'none';
+                if (processingOverlay) processingOverlay.style.display = 'none';
+            }, 500);
+            
+            if (data.response.ok) {
+                if (data.result.success) {
+                    showModificationResults(data.result);
+                } else {
+                    // Handle case where no modifications were applied
+                    var message = 'No modifications could be applied safely.\n\n';
+                    if (data.result.skipped_count > 0) {
+                        message += 'All ' + data.result.skipped_count + ' suggested changes were skipped for safety reasons:\n';
+                        message += '• They may contain protected information (dates, company names, etc.)\n';
+                        message += '• The LaTeX structure may need to be corrected first\n\n';
+                        
+                        // Check for LaTeX validation issues
+                        if (data.result.validation_issues && data.result.validation_issues.length > 0) {
+                            message += 'LaTeX Structure Issues Found:\n';
+                            data.result.validation_issues.forEach(function(issue) {
+                                message += '• ' + issue + '\n';
+                            });
+                            message += '\n';
+                        }
+                        
+                        message += 'Try:\n';
+                        message += '• Ensuring your LaTeX has proper \\documentclass{article} at the start\n';
+                        message += '• Including \\begin{document} and \\end{document}\n';
+                        message += '• Using complete LaTeX document structure\n';
+                        message += '• Selecting different types of suggestions';
+                    } else {
+                        message += 'No valid modifications could be created from the selected suggestions.';
+                    }
+                    alert(message);
+                }
+            } else {
+                throw new Error(data.result.error || 'Failed to apply suggestions');
+            }
+        })
+        .catch(function(error) {
+            // Hide progress indicators
+            if (progressContainer) progressContainer.style.display = 'none';
+            if (processingOverlay) processingOverlay.style.display = 'none';
+            
+            // Clear progress interval
+            if (progressInterval) {
+                clearInterval(progressInterval);
+            }
+            
+            if (error !== 'User cancelled') {
+                console.error('Error applying suggestions:', error);
+                
+                // Provide more specific error messages
+                var errorMessage = 'Error applying suggestions: ';
+                
+                if (error.message) {
+                    errorMessage += error.message;
+                } else if (error.toString().includes('Failed to fetch')) {
+                    errorMessage += 'Network connection failed. Please check:\n' +
+                                  '• Your internet connection\n' +
+                                  '• The server is running\n' +
+                                  '• Try refreshing the page and running analysis again';
+                } else if (error.toString().includes('NetworkError')) {
+                    errorMessage += 'Network error occurred. The server may be overloaded or unreachable.';
+                } else {
+                    errorMessage += error.toString();
+                }
+                
+                alert(errorMessage);
+            }
+        })
+        .then(function() {
+            // Cleanup - always runs
+            applyBtn.disabled = false;
+            applyBtn.textContent = originalText;
+            
+            // Ensure progress indicators are hidden
+            if (progressContainer) progressContainer.style.display = 'none';
+            if (processingOverlay) processingOverlay.style.display = 'none';
+            
+            // Clear any remaining intervals
+            if (progressInterval) {
+                clearInterval(progressInterval);
+            }
+        });
+}
+
+function showModificationResults(result) {
+    var resultsModal = document.createElement('div');
+    resultsModal.className = 'modification-results-modal';
+    
+    var warningsHtml = '';
+    if (result.warnings && result.warnings.length > 0) {
+        warningsHtml = 
+            '<div class="modification-warnings">' +
+                '<h4>⚠️ Warnings</h4>' +
+                '<ul>' +
+                    result.warnings.map(function(warning) {
+                        return '<li>' + escapeHtml(warning) + '</li>';
+                    }).join('') +
+                '</ul>' +
+            '</div>';
+    }
+    
+    // Add detailed changelog section if available
+    var changelogHtml = '';
+    if (result.detailed_changelog) {
+        changelogHtml = 
+            '<div class="detailed-changelog">' +
+                '<h4>📋 Detailed Changelog</h4>' +
+                '<div class="changelog-toggle">' +
+                    '<button id="toggleChangelogBtn" class="toggle-btn">Show Detailed Changes</button>' +
+                '</div>' +
+                '<div id="changelogContent" class="changelog-content" style="display: none;">' +
+                    '<pre>' + escapeHtml(result.detailed_changelog) + '</pre>' +
+                '</div>' +
+            '</div>';
+    }
+    
+    // Use formatted LaTeX if available, otherwise use modified LaTeX
+    var latexToDisplay = result.formatted_latex || result.modified_latex;
+    var filename = result.suggested_filename || 'modified_resume.tex';
+    
+    // Debug: Log what we're about to display
+    console.log('DEBUG: showModificationResults called with result:', {
+        hasFormattedLatex: !!result.formatted_latex,
+        hasModifiedLatex: !!result.modified_latex,
+        formattedLatexLength: result.formatted_latex ? result.formatted_latex.length : 0,
+        modifiedLatexLength: result.modified_latex ? result.modified_latex.length : 0,
+        latexToDisplayLength: latexToDisplay ? latexToDisplay.length : 0,
+        latexToDisplayPreview: latexToDisplay ? latexToDisplay.substring(0, 100) : 'null'
+    });
+    
+    resultsModal.innerHTML = 
+        '<div class="modal-content">' +
+            '<div class="modal-header">' +
+                '<h3>✅ LaTeX Modifications Applied Successfully</h3>' +
+                '<button class="close-modal" onclick="this.closest(\'.modification-results-modal\').remove()">×</button>' +
+            '</div>' +
+            '<div class="modal-body">' +
+                '<div class="modification-stats">' +
+                    '<div class="stats-grid">' +
+                        '<div class="stat-item">' +
+                            '<span class="stat-number">' + (result.applied_count || 0) + '</span>' +
+                            '<span class="stat-label">Changes Applied</span>' +
+                        '</div>' +
+                        '<div class="stat-item">' +
+                            '<span class="stat-number">' + (result.skipped_count || 0) + '</span>' +
+                            '<span class="stat-label">Changes Skipped</span>' +
+                        '</div>' +
+                        '<div class="stat-item">' +
+                            '<span class="stat-number">' + (result.latex_valid ? '✓' : '⚠') + '</span>' +
+                            '<span class="stat-label">LaTeX Valid</span>' +
+                        '</div>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="modification-summary">' +
+                    '<h4>📊 Summary</h4>' +
+                    '<pre>' + escapeHtml(result.modification_summary) + '</pre>' +
+                '</div>' +
+                changelogHtml +
+                warningsHtml +
+                '<div class="modified-latex-section">' +
+                    '<h4>📄 Updated LaTeX Code</h4>' +
+                    '<div class="latex-actions">' +
+                        '<button id="copyLatexBtn" class="action-btn copy-btn" data-copy-type="latex">' +
+                            '<span class="btn-icon">📋</span> Copy LaTeX to Clipboard' +
+                        '</button>' +
+                        '<button id="downloadLatexBtn" class="action-btn download-btn">' +
+                            '<span class="btn-icon">💾</span> Download LaTeX File' +
+                        '</button>' +
+                        '<button id="copyChangelogBtn" class="action-btn changelog-btn" style="display: ' + (result.detailed_changelog ? 'inline-block' : 'none') + ';">' +
+                            '<span class="btn-icon">📋</span> Copy Changelog' +
+                        '</button>' +
+                    '</div>' +
+                    '<div class="file-info">' +
+                        '<span class="filename">📁 ' + escapeHtml(filename) + '</span>' +
+                        '<span class="file-size">' + Math.round(latexToDisplay.length / 1024 * 100) / 100 + ' KB</span>' +
+                    '</div>' +
+                    '<textarea id="modifiedLatexTextarea" readonly class="modified-latex-display">' + escapeHtml(latexToDisplay) + '</textarea>' +
+                '</div>' +
+                '<div class="modification-disclaimer">' +
+                    '<h4>⚠️ CRITICAL SAFETY REMINDERS</h4>' +
+                    '<div class="safety-grid">' +
+                        '<div class="safety-item urgent">' +
+                            '<h5>🚨 IMMEDIATE ACTIONS REQUIRED</h5>' +
+                            '<ul>' +
+                                '<li><strong>BACKUP:</strong> Ensure you have saved your original LaTeX file</li>' +
+                                '<li><strong>REVIEW:</strong> Carefully examine every change before using</li>' +
+                                '<li><strong>COMPILE:</strong> Test the LaTeX to ensure no syntax errors</li>' +
+                                '<li><strong>VERIFY:</strong> Check all personal information remains accurate</li>' +
+                            '</ul>' +
+                        '</div>' +
+                        '<div class="safety-item warning">' +
+                            '<h5>⚠️ USE AT YOUR OWN RISK</h5>' +
+                            '<ul>' +
+                                '<li>This tool provides suggestions only - accuracy is not guaranteed</li>' +
+                                '<li>You are solely responsible for the final resume content</li>' +
+                                '<li>Always review changes in context of your full resume</li>' +
+                                '<li>Consider professional review before submitting to employers</li>' +
+                            '</ul>' +
+                        '</div>' +
+                        '<div class="safety-item protection">' +
+                            '<h5>🛡️ WHAT WE PROTECTED</h5>' +
+                            '<ul>' +
+                                '<li>Personal contact information (email, phone, address)</li>' +
+                                '<li>Employment dates and company names</li>' +
+                                '<li>Educational institutions and degrees</li>' +
+                                '<li>Document structure and LaTeX formatting</li>' +
+                            '</ul>' +
+                        '</div>' +
+                    '</div>' +
+                    '<div class="final-responsibility-notice">' +
+                        '<p><strong>FINAL NOTICE:</strong> By downloading and using this modified LaTeX code, you acknowledge that you have ' +
+                        'reviewed the changes, understand the risks, and accept full responsibility for the content. ' +
+                        '<strong>This tool is provided "as-is" without any warranties.</strong></p>' +
+                    '</div>' +
+                '</div>' +
+            '</div>' +
+        '</div>';
+    
+    document.body.appendChild(resultsModal);
+    
+    // Store the raw LaTeX for copying (without HTML escaping)
+    window.modifiedLatexRaw = latexToDisplay;
+    console.log('DEBUG: Stored raw LaTeX for clipboard, length:', latexToDisplay.length);
+    console.log('DEBUG: Raw LaTeX preview (first 100 chars):', latexToDisplay.substring(0, 100));
+    console.log('DEBUG: Raw LaTeX contains documentclass:', latexToDisplay.includes('\\documentclass'));
+    
+    // SAFETY CHECK: Ensure we're storing LaTeX, not job description
+    if (!latexToDisplay.includes('\\documentclass') && !latexToDisplay.includes('\\begin{document}')) {
+        console.error('ERROR: Stored data does not look like LaTeX!');
+        console.error('Data preview:', latexToDisplay.substring(0, 200));
+        // Try to use modified_latex directly from result
+        if (result.modified_latex && result.modified_latex.includes('\\documentclass')) {
+            window.modifiedLatexRaw = result.modified_latex;
+            console.log('FIXED: Using result.modified_latex instead');
+        } else if (result.formatted_latex && result.formatted_latex.includes('\\documentclass')) {
+            window.modifiedLatexRaw = result.formatted_latex;
+            console.log('FIXED: Using result.formatted_latex instead');
+        }
+    }
+    
+    // Set up event listeners
+    document.getElementById('copyLatexBtn').onclick = function() {
+        console.log('DEBUG: copyLatexBtn clicked - this should copy LaTeX code');
+        
+        // Use the raw LaTeX instead of the textarea value (which is HTML escaped)
+        var text = window.modifiedLatexRaw || document.getElementById('modifiedLatexTextarea').value;
+        
+        // SAFETY CHECK: Ensure we're copying LaTeX, not job description
+        if (!text.includes('\\documentclass') && !text.includes('\\begin{document}')) {
+            console.error('ERROR: About to copy non-LaTeX content!');
+            console.error('Content preview:', text.substring(0, 200));
+            showNotification('❌ Error: Content does not appear to be LaTeX code. Please try again.', 'error');
+            return;
+        }
+        
+        console.log('DEBUG: Copying to clipboard, length:', text.length, 'first 100 chars:', text.substring(0, 100));
+        console.log('DEBUG: Text contains documentclass:', text.includes('\\documentclass'));
+        console.log('DEBUG: Text contains job description words:', text.includes('DevOps') || text.includes('Engineer') || text.includes('AWS'));
+        
+        navigator.clipboard.writeText(text).then(function() {
+            showNotification('✅ LaTeX code copied to clipboard!', 'success');
+        }).catch(function(err) {
+            console.error('Failed to copy: ', err);
+            showNotification('❌ Failed to copy to clipboard. Please select and copy manually.', 'error');
+        });
+    };
+    
+    document.getElementById('downloadLatexBtn').onclick = function() {
+        // Use the raw LaTeX instead of the textarea value (which is HTML escaped)
+        var text = window.modifiedLatexRaw || document.getElementById('modifiedLatexTextarea').value;
+        downloadFile(text, filename, 'text/plain');
+        showNotification('💾 LaTeX file downloaded successfully!', 'success');
+    };
+    
+    // Changelog copy button
+    var copyChangelogBtn = document.getElementById('copyChangelogBtn');
+    if (copyChangelogBtn && result.detailed_changelog) {
+        copyChangelogBtn.onclick = function() {
+            navigator.clipboard.writeText(result.detailed_changelog).then(function() {
+                showNotification('📋 Changelog copied to clipboard!', 'success');
+            }).catch(function(err) {
+                console.error('Failed to copy changelog: ', err);
+                showNotification('❌ Failed to copy changelog.', 'error');
+            });
+        };
+    }
+    
+    // Changelog toggle
+    var toggleBtn = document.getElementById('toggleChangelogBtn');
+    var changelogContent = document.getElementById('changelogContent');
+    if (toggleBtn && changelogContent) {
+        toggleBtn.onclick = function() {
+            if (changelogContent.style.display === 'none') {
+                changelogContent.style.display = 'block';
+                toggleBtn.textContent = 'Hide Detailed Changes';
+            } else {
+                changelogContent.style.display = 'none';
+                toggleBtn.textContent = 'Show Detailed Changes';
+            }
+        };
+    }
+}
+
+// Helper function for file downloads
+function downloadFile(content, filename, mimeType) {
+    var blob = new Blob([content], { type: mimeType });
+    var url = window.URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+}
+
+// Helper function for notifications
+function showNotification(message, type) {
+    var notification = document.createElement('div');
+    notification.className = 'notification notification-' + type;
+    notification.textContent = message;
+    notification.style.cssText = 
+        'position: fixed; top: 20px; right: 20px; z-index: 10000; ' +
+        'padding: 12px 20px; border-radius: 8px; color: white; ' +
+        'font-weight: 600; box-shadow: 0 4px 12px rgba(0,0,0,0.3); ' +
+        'transition: all 0.3s ease; ' +
+        (type === 'success' ? 'background: #10b981;' : 'background: #ef4444;');
+    
+    document.body.appendChild(notification);
+    
+    // Auto-remove after 3 seconds
+    setTimeout(function() {
+        notification.style.opacity = '0';
+        notification.style.transform = 'translateX(100%)';
+        setTimeout(function() {
+            if (notification.parentNode) {
+                notification.parentNode.removeChild(notification);
+            }
+        }, 300);
+    }, 3000);
+}
+</script>
+{% endblock %}
