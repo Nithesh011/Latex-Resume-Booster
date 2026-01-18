@@ -6,6 +6,17 @@
 
 This project was created as a practical exploration of AI-assisted development using Kiro. What started as an idea to help optimize resumes for ATS systems became a full-featured web application through iterative development with an AI coding assistant.
 
+## 🚧 First Hands-on Experience with Kiro IDE (Vibe Coding)
+
+This project represents my first real-world experiment using Kiro IDE for
+AI-assisted "vibe coding".
+
+The focus was not on building a perfect product, but on understanding how far
+AI-assisted development can go — from idea → specs → tasks → code → testing —
+and what still requires human judgment.
+
+This repository documents that learning process through a working MVP.
+
 ## 🤖 Development Story
 
 This application was built entirely through conversations with Kiro AI, demonstrating how modern AI tools can accelerate development from concept to working MVP. The development process included:
